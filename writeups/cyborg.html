@@ -4,8 +4,8 @@
 <meta name="theme-color" content="#080d16"><title>TryHackMe Cyborg Write-up | DANG / SEC</title>
 <link rel="stylesheet" href="../assets/style.css?v=cyborg-20261120"><style>
 :root{color-scheme:dark}
-.article-layout{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:36px;max-width:966px;align-items:start;margin:30px auto 100px}
-.article-main{min-width:0}
+.article-layout{display:grid;grid-template-columns:minmax(0,1fr) 150px;grid-template-areas:"article toc";gap:36px;max-width:966px;align-items:start;margin:30px auto 100px}
+.article-main{grid-area:article;min-width:0}
 .breadcrumb{display:flex;gap:9px;align-items:center;flex-wrap:wrap;color:#91a8ba;font:11px 'JetBrains Mono',monospace;max-width:966px;margin:42px auto 28px}
 .breadcrumb a:hover{color:var(--mint)}
 .article-main h1{font:700 clamp(37px,5vw,58px)/1.1 'Space Grotesk',sans-serif;letter-spacing:-.05em;margin:14px 0 20px}
@@ -44,18 +44,45 @@
 .flag-secret{padding:15px 19px 19px;border-top:1px solid #2b634d}
 .flag-secret code{display:block;background:#091a16!important;color:#a9f9c9!important;border:1px solid #35634d!important;font:12px/1.75 'JetBrains Mono',monospace!important;padding:12px!important;overflow-wrap:anywhere;white-space:normal}
 .flag-secret p{font-size:11px;color:#9bb9aa;margin:9px 0 0}
-.toc{position:sticky;top:40px;border-left:1px solid #2d4153;padding:12px 0 12px 17px;margin-top:48px}
+.toc{grid-area:toc;position:sticky;top:40px;border-left:1px solid #2d4153;padding:12px 0 12px 17px;margin-top:48px}
+.toc-toggle{display:none}
 .toc h2{color:#94aabd;font:700 10px 'JetBrains Mono',monospace;letter-spacing:.12em;margin:0 0 18px}
 .toc a{display:block;color:#9fb4c5;font-size:12px;line-height:1.5;margin:12px 0;transition:color .15s}
 .toc a:hover{color:var(--mint)}
 .article-end{border-top:1px solid #273b4c;margin:45px 0 0;padding-top:28px}
 .article-end a{color:var(--mint)}
-@media(max-width:930px){.article-layout{grid-template-columns:1fr;gap:0;max-width:780px}.toc{display:none}.breadcrumb{max-width:780px;margin-top:25px}}
+@media(max-width:930px){
+  .article-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"toc" "article";gap:0;max-width:780px}
+  .breadcrumb{max-width:780px;margin-top:25px}
+  .toc{position:static;margin:0 0 20px;padding:0;background:var(--panel);border:1px solid #344b60;border-radius:12px}
+  .toc h2{margin:14px 16px}
+  .toc-toggle:not([hidden]){display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:10px 16px;border:0;border-radius:inherit;background:transparent;color:var(--text);font-weight:700;text-align:left}
+  .toc-toggle::after{content:"";width:8px;height:8px;border:solid var(--mint);border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .toc-toggle[aria-expanded="true"]::after{transform:rotate(225deg)}
+  .toc-toggle:not([hidden]) ~ h2,.toc-toggle:not([hidden])[aria-expanded="false"] ~ .toc-links{display:none}
+  .toc-links{border-top:1px solid #2d4153;padding:4px 8px}
+  .toc-links a{display:flex;align-items:center;min-height:44px;margin:0;padding:4px 8px;font-size:14px}
+}
 @media(max-width:550px){.article-layout{margin-top:10px}.article-main h2{font-size:24px}.article-main pre{padding:13px}.flag-box summary{padding:13px}.flag-action{max-width:100px;text-align:right}}
 </style></head>
 <body><div class="ambient" aria-hidden="true"></div><header class="nav wrap"><a class="brand" href="../index.html#home"><span class="brandmark">D<span class="mint">.</span></span><span>DANG<span class="muted">/SEC</span></span></a><a class="github" href="../index.html#writeups">← All write-ups</a></header>
 <div class="wrap"><div class="breadcrumb"><a href="../index.html#home">Home</a><span>/</span><a href="../index.html#writeups">Write-ups</a><span>/</span><span>Cyborg</span></div>
-<main class="article-layout"><article class="article-main"><section id="overview"><p class="kicker">TRYHACKME / EASY / 20 NOV 2026</p><h1>Cyborg <span class="mint">— Write-up</span></h1><p class="article-lede">A step-by-step investigation of the TryHackMe <strong>Cyborg</strong> room, from exposed Squid proxy credentials and a password-protected BorgBackup repository to an SSH foothold and privilege escalation through an unsafe backup script.</p><div class="article-meta"><span>TryHackMe</span><span>Easy</span><span>Nmap · Gobuster</span><span>John the Ripper</span><span>BorgBackup</span><span>Linux PrivEsc</span></div><div class="callout"><p><strong>Scope:</strong> This walkthrough documents a controlled TryHackMe training environment. The target IP belongs to the lab session and may change. Both flags are hidden behind click-to-reveal controls.</p></div></section>
+<main class="article-layout">
+<nav class="toc" aria-label="Table of contents">
+  <button class="toc-toggle" type="button" aria-expanded="false" aria-controls="toc-links" hidden>On This Page</button>
+  <h2>ON THIS PAGE</h2>
+  <div class="toc-links" id="toc-links">
+      <a href="#overview">Overview</a>
+      <a href="#recon">Reconnaissance</a>
+      <a href="#credentials">Squid credentials</a>
+      <a href="#borg">BorgBackup</a>
+      <a href="#foothold">Initial access</a>
+      <a href="#privesc">Privilege escalation</a>
+      <a href="#stdout">Terminal output</a>
+      <a href="#lessons">Lessons learned</a>
+  </div>
+</nav>
+<article class="article-main"><section id="overview"><p class="kicker">TRYHACKME / EASY / 20 NOV 2026</p><h1>Cyborg <span class="mint">— Write-up</span></h1><p class="article-lede">A step-by-step investigation of the TryHackMe <strong>Cyborg</strong> room, from exposed Squid proxy credentials and a password-protected BorgBackup repository to an SSH foothold and privilege escalation through an unsafe backup script.</p><div class="article-meta"><span>TryHackMe</span><span>Easy</span><span>Nmap · Gobuster</span><span>John the Ripper</span><span>BorgBackup</span><span>Linux PrivEsc</span></div><div class="callout"><p><strong>Scope:</strong> This walkthrough documents a controlled TryHackMe training environment. The target IP belongs to the lab session and may change. Both flags are hidden behind click-to-reveal controls.</p></div></section>
 <section id="recon"><h2>01 / Reconnaissance</h2><h3>Port and service discovery</h3><p>I started by identifying services exposed on the target using an Nmap version scan.</p><pre><code>nmap -sV -T4 10.49.182.166</code></pre><p>The scan showed two key services: <strong>SSH (22/tcp)</strong> and <strong>HTTP (80/tcp)</strong>. HTTP was served by Apache, so web enumeration was the next logical step.</p><figure class="evidence"><a href="/assets/writeups/cyborg/01-nmap-scan.png" target="_blank" rel="noopener" aria-label="Open screenshot: Nmap scan results showing ports 22 and 80 open."><img loading="lazy" src="/assets/writeups/cyborg/01-nmap-scan.png?v=20261120-fixed" alt="Nmap scan results showing ports 22 and 80 open."></a><figcaption>Nmap service enumeration: SSH and HTTP are accessible.</figcaption></figure><h3>Directory enumeration</h3><p>I used Gobuster with a common directory wordlist to discover endpoints that were not directly linked from the homepage.</p><pre><code>gobuster dir -u http://10.49.182.166 -w /usr/share/dirb/wordlists/common.txt</code></pre><p>The results pointed to <code>/admin/</code> and <code>/etc/</code>. Both warranted closer inspection: the first contained application content, while the second exposed a directory of configuration files.</p><figure class="evidence"><a href="/assets/writeups/cyborg/02-gobuster-enumeration.png" target="_blank" rel="noopener" aria-label="Open screenshot: Gobuster directory scan showing admin and etc endpoints."><img loading="lazy" src="/assets/writeups/cyborg/02-gobuster-enumeration.png?v=20261120-fixed" alt="Gobuster directory scan showing admin and etc endpoints."></a><figcaption>Gobuster findings including /admin/ and /etc/.</figcaption></figure> <figure class="evidence"><a href="/assets/writeups/cyborg/03-admin-shoutbox.png" target="_blank" rel="noopener" aria-label="Open screenshot: Cyborg room administration shoutbox page."><img loading="lazy" src="/assets/writeups/cyborg/03-admin-shoutbox.png?v=20261120-fixed" alt="Cyborg room administration shoutbox page."></a><figcaption>The administrative shoutbox provided background clues about archived data.</figcaption></figure> <figure class="evidence"><a href="/assets/writeups/cyborg/04-squid-directory.png" target="_blank" rel="noopener" aria-label="Open screenshot: Apache directory index of Squid configuration directory."><img loading="lazy" src="/assets/writeups/cyborg/04-squid-directory.png?v=20261120-fixed" alt="Apache directory index of Squid configuration directory."></a><figcaption>Directory listing under /etc/squid exposed passwd and squid.conf.</figcaption></figure></section>
 <section id="credentials"><h2>02 / Squid credentials</h2><p>Under <code>/etc/squid/</code>, I found <code>squid.conf</code> and <code>passwd</code>. The configuration used <strong>HTTP Basic Authentication</strong> with the <code>basic_ncsa_auth</code> helper and a password database located at <code>/etc/squid/passwd</code>.</p><pre><code>auth_param basic program /usr/lib64/squid/basic_ncsa_auth /etc/squid/passwd
 auth_param basic children 5
@@ -74,6 +101,25 @@ do
     esac
 done</code></pre><p><code>getopts c: flag</code> means that <code>-c</code> requires an argument. <code>OPTARG</code> contains the supplied value. <strong>This assignment is not a vulnerability by itself</strong>; the dangerous condition arises if a privileged script later executes or otherwise trusts that user-controlled value.</p><figure class="evidence"><a href="/assets/writeups/cyborg/11-backup-script.png" target="_blank" rel="noopener" aria-label="Open screenshot: backup.sh showing sudo find mp3 and the c option parser."><img loading="lazy" src="/assets/writeups/cyborg/11-backup-script.png?v=20261120-fixed" alt="backup.sh showing sudo find mp3 and the c option parser."></a><figcaption>Relevant sections of the Bash backup script, including getopts argument handling.</figcaption></figure><h3>Observed privileged execution</h3><p>In this lab, passing a command through the script's <code>-c</code> option led to a root shell:</p><pre><code>sudo /etc/mp3backups/backup.sh -c &quot;sudo su&quot;</code></pre><p>The script also produced <code>tar</code> warnings because the hard-coded MP3 paths did not exist. Those errors did not establish that the privilege-escalation step failed.</p><figure class="evidence"><a href="/assets/writeups/cyborg/12-backup-execution.png" target="_blank" rel="noopener" aria-label="Open screenshot: Backup script tar errors and root shell prompt."><img loading="lazy" src="/assets/writeups/cyborg/12-backup-execution.png?v=20261120-fixed" alt="Backup script tar errors and root shell prompt."></a><figcaption>tar reported missing MP3 files; the shell prompt indicated root afterwards.</figcaption></figure><div class="callout warning"><p><strong>Why this matters:</strong> A passwordless sudo rule becomes risky when the authorized script can execute user-controlled commands. The screenshot shows only part of the script, so the exact later execution statement cannot be established from this excerpt alone.</p></div></section>
 <section id="stdout"><h2>06 / Restoring terminal output</h2><p>After entering the root shell, commands such as <code>whoami</code>, <code>id</code> and <code>ls</code> appeared to run without printing results. However, error output was still visible.</p><figure class="evidence"><a href="/assets/writeups/cyborg/13-stdout-issue.png" target="_blank" rel="noopener" aria-label="Open screenshot: Root shell with missing standard output and an stderr warning."><img loading="lazy" src="/assets/writeups/cyborg/13-stdout-issue.png?v=20261120-fixed" alt="Root shell with missing standard output and an stderr warning."></a><figcaption>Shell commands had no normal stdout output, while an error message remained visible.</figcaption></figure><p>This suggested that <strong>stdout (file descriptor 1)</strong> was no longer pointing to a visible destination, while <strong>stderr (file descriptor 2)</strong> was still usable. I redirected stdout to the same destination as stderr:</p><pre><code>exec 1&gt;&amp;2</code></pre><p>Using <code>exec</code> without another command applies the redirection to the current shell. Afterwards, normal output appeared again, allowing me to verify the shell and inspect root-owned files.</p><figure class="evidence"><a href="/assets/writeups/cyborg/14-stdout-recovery.png" target="_blank" rel="noopener" aria-label="Open screenshot: Terminal output from echo hello after exec 1&gt;&amp;2."><img loading="lazy" src="/assets/writeups/cyborg/14-stdout-recovery.png?v=20261120-fixed" alt="Terminal output from echo hello after exec 1&gt;&amp;2."></a><figcaption>Normal command output was visible after redirecting stdout to stderr.</figcaption></figure><p>I then read the final flag from the root user's home directory.</p><pre><code>cat /root/root.txt</code></pre><details class="flag-box"><summary><span class="flag-title"><span class="flag-icon" aria-hidden="true">⚑</span>Root Flag</span><span class="flag-action">Click to reveal <span aria-hidden="true">⌄</span></span></summary><div class="flag-secret"><code>flag{Than5s_f0r_play1ng_H0p£_y0u_enJ053d}</code><p>Spoiler: this is the flag recovered during the lab.</p></div></details></section>
-<section id="lessons"><h2>07 / Lessons learned</h2><ul><li><strong>Web enumeration:</strong> Exposed administrative and configuration directories can reveal useful entry points.</li><li><strong>Credential hygiene:</strong> Password hashes and archived notes can expose credentials; avoid password reuse and publishing sensitive backup contents.</li><li><strong>Backup forensics:</strong> Borg repositories contain archived file trees; <code>borg list</code> inspects contents and <code>borg extract --stdout</code> reads selected files.</li><li><strong>Sudo hardening:</strong> Avoid passwordless execution of scripts that interpret user-controlled command parameters.</li><li><strong>Linux I/O:</strong> A shell may still execute commands when stdout is broken or redirected. FD 1 and FD 2 can have different destinations.</li></ul><div class="article-end"><a href="../index.html#writeups">← Back to all write-ups</a></div></section></article><aside class="toc" aria-label="Table of contents"><h2>ON THIS PAGE</h2><a href="#overview">Overview</a><a href="#recon">Reconnaissance</a><a href="#credentials">Squid credentials</a><a href="#borg">BorgBackup</a><a href="#foothold">Initial access</a><a href="#privesc">Privilege escalation</a><a href="#stdout">Terminal output</a><a href="#lessons">Lessons learned</a></aside></main></div>
+<section id="lessons"><h2>07 / Lessons learned</h2><ul><li><strong>Web enumeration:</strong> Exposed administrative and configuration directories can reveal useful entry points.</li><li><strong>Credential hygiene:</strong> Password hashes and archived notes can expose credentials; avoid password reuse and publishing sensitive backup contents.</li><li><strong>Backup forensics:</strong> Borg repositories contain archived file trees; <code>borg list</code> inspects contents and <code>borg extract --stdout</code> reads selected files.</li><li><strong>Sudo hardening:</strong> Avoid passwordless execution of scripts that interpret user-controlled command parameters.</li><li><strong>Linux I/O:</strong> A shell may still execute commands when stdout is broken or redirected. FD 1 and FD 2 can have different destinations.</li></ul><div class="article-end"><a href="../index.html#writeups">← Back to all write-ups</a></div></section></article></main></div>
 <footer class="wrap"><span>© 2026 Dang · Cybersecurity Lab Notes</span><span>Learn. Practice. Document. Repeat.</span></footer>
+<script>
+  const tocToggle = document.querySelector('.toc-toggle');
+  const tocLinks = document.getElementById('toc-links');
+  tocToggle.hidden = false;
+
+  tocToggle.addEventListener('click', () => {
+    const expanded = tocToggle.getAttribute('aria-expanded') === 'true';
+    tocToggle.setAttribute('aria-expanded', String(!expanded));
+  });
+  tocLinks.addEventListener('click', event => {
+    if (event.target.closest('a')) tocToggle.setAttribute('aria-expanded', 'false');
+  });
+  tocToggle.parentElement.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && tocToggle.offsetWidth && tocToggle.getAttribute('aria-expanded') === 'true') {
+      tocToggle.setAttribute('aria-expanded', 'false');
+      tocToggle.focus();
+    }
+  });
+</script>
 </body></html>

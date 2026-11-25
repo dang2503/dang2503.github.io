@@ -147,6 +147,8 @@ document.getElementById('clear-topics').addEventListener('click', event => {
   event.stopPropagation();
   activeTopics.clear();
   render();
+  // Clearing hides this button. Keep keyboard focus in the open picker.
+  topicList.querySelector('button[data-topic]').focus();
 });
 document.addEventListener('click', event => {
   // The event path remains reliable even if some other UI is re-rendered.

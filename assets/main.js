@@ -11,6 +11,15 @@ const posts = [
     url: 'writeups/cyborg.html'
   },
   {
+    title: 'Brute It — Web Authentication, SSH & Linux Privilege Escalation',
+    category: 'TryHackMe',
+    tags: ['Enumeration', 'Credential Recovery', 'Web Security', 'SSH', 'Linux', 'Privilege Escalation'],
+    level: 'Easy',
+    date: '30 Oct 2026',
+    description: 'Weak web authentication, encrypted SSH key recovery and Linux privilege escalation in an authorized lab.',
+    url: 'writeups/brute-it.html'
+  },
+  {
     title: 'TryHackMe Write-up Template',
     category: 'TryHackMe',
     tags: ['Lab', 'Enumeration'],
